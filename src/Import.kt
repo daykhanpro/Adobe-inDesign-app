@@ -27,7 +27,7 @@ object Import {
     }
 
     private fun plain(b: ByteArray): String {
-        val utf16 = b.size > 1 && ((b[0] == -1 && b[1] == -2) || (b[0] == -2 && b[1] == -1))
+        val utf16 = b.size > 1 && ((b[0] == (-1).toByte() && b[1] == (-2).toByte()) || (b[0] == (-2).toByte() && b[1] == (-1).toByte()))
         val s = if (utf16) String(b, Charsets.UTF_16) else runCatching {
             Charsets.UTF_8.newDecoder().decode(ByteBuffer.wrap(b)).toString()
         }.getOrElse { String(b, charset("windows-1250")) }
