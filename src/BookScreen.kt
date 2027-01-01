@@ -1,5 +1,6 @@
 package com.partsez.kitapchy.ui.yazmak
 
+import com.partsez.kitapchy.ui.theme.*
 import android.net.Uri
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -139,70 +140,56 @@ fun BookScreen(store: BookStore, id: Long, onBack: () -> Unit) {
         return
     }
 
-    Column(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding().padding(20.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp)
-    ) {
-        Row(Modifier.horizontalScroll(rememberScrollState())) {
-            TextButton(onClick = { back() }) { Text("Yza") }
-            TextButton(onClick = { step(undo, redo) }, enabled = undo.isNotEmpty()) { Text("\u21b6 Undo") }
-            TextButton(onClick = { step(redo, undo) }, enabled = redo.isNotEmpty()) { Text("\u21b7 Redo") }
-            TextButton(onClick = { finding = true }) { Text("G\u00f6zle") }
+    var menu by remember { mutableStateOf(false) }
+    val chapter = book.chapters.getOrNull(open)
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
+        Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            Act(Ic.back, "Yza") { back() }
+            Text(if (chapter == null) book.title else "${open + 1}-nji bap", Modifier.weight(1f),
+                fontSize = 20.sp, fontFamily = FontFamily.Serif, maxLines = 1)
+            if (chapter != null) {
+                Act(Ic.undo, "Yza gaýtar", undo.isNotEmpty()) { step(undo, redo) }
+                Act(Ic.redo, "Öňe gaýtar", redo.isNotEmpty()) { step(redo, undo) }
+            }
+            Act(Ic.search, "Gözle") { finding = true }
+            if (chapter == null) Act(Ic.eye, "Gör") { previewing = true }
         }
-        val chapter = book.chapters.getOrNull(open)
         if (chapter == null) {
-            Text(book.title, fontSize = 28.sp, fontFamily = FontFamily.Serif)
-            Row(Modifier.horizontalScroll(rememberScrollState())) {
-                TextButton(onClick = {
-                    pickText.launch(arrayOf("text/plain",
-                        "application/vnd.openxmlformats-officedocument.wordprocessingml.document"))
-                }) { Text("TXT/DOCX giriz") }
-                TextButton(onClick = { epub.launch("kitap.epub") }, enabled = book.chapters.isNotEmpty()) { Text("EPUB çykar") }
-                TextButton(onClick = { counting = true }) { Text("Statistika") }
-            }
-            Row {
-                TextButton(onClick = { renaming = true }) { Text("Maglumatlar") }
-                TextButton(onClick = { previewing = true }) { Text("G\u00f6r") }
-                TextButton(onClick = { backup.launch("kitap.kitapchy.json") }) { Text("Fa\u00fdla sakla") }
-            }
-            LazyColumn(Modifier.weight(1f)) {
+            if (book.chapters.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
+                Text("Entek bap ýok.\nAşakdaky “Täze bap” düwmesine basyp ýazyp başlaň.")
+            } else LazyColumn(Modifier.weight(1f).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 itemsIndexed(book.chapters) { i, c ->
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f).clickable { open = i }.padding(vertical = 14.dp)) {
-                            Text("${i + 1}. " + c.title.ifBlank { "Atsyz bap" }, fontSize = 18.sp)
-                            Text("${words(c.text)} s\u00f6z", fontSize = 13.sp)
+                    Card(Modifier.fillMaxWidth().clickable { open = i }) {
+                        Row(Modifier.padding(start = 16.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Column(Modifier.weight(1f).padding(vertical = 12.dp)) {
+                                Text("${i + 1}. " + c.title.ifBlank { "Atsyz bap" }, fontSize = 17.sp)
+                                Text("${words(c.text)} söz", fontSize = 12.sp)
+                            }
+                            Act(Ic.up, "Ýokary", i > 0) { move(i, -1) }
+                            Act(Ic.down, "Aşak", i < book.chapters.lastIndex) { move(i, 1) }
                         }
-                        TextButton(onClick = { move(i, -1) }, enabled = i > 0) { Text("\u2191") }
-                        TextButton(onClick = { move(i, 1) }, enabled = i < book.chapters.lastIndex) { Text("\u2193") }
                     }
-                    HorizontalDivider()
                 }
             }
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                OutlinedButton(onClick = { styling = true }, Modifier.weight(1f)) {
-                    Text("Stil we da\u015flyk")
-                }
-                OutlinedButton(onClick = { checking = true }, Modifier.weight(1f)) {
-                    Text("\u00c7ap barlagy")
-                }
+            Button(onClick = { update(book.chapters + Chapter("", "")); open = book.chapters.lastIndex },
+                modifier = Modifier.fillMaxWidth().padding(16.dp).height(52.dp)) {
+                Icon(Ic.plus, null); Spacer(Modifier.width(8.dp)); Text("Täze bap")
             }
-            OutlinedButton(
-                onClick = { export.launch("kitap.pdf") },
-                enabled = book.chapters.isNotEmpty(),
-                modifier = Modifier.fillMaxWidth().height(56.dp)
-            ) { Text("PDF \u00e7ykar (${PageSizes[book.size.coerceIn(PageSizes.indices)].name})") }
-            Button(
-                onClick = { update(book.chapters + Chapter("", "")); open = book.chapters.lastIndex },
-                modifier = Modifier.fillMaxWidth().height(56.dp)
-            ) { Text("T\u00e4ze bap") }
+            HorizontalDivider()
+            Row {
+                Tool(Ic.info, "Maglumat") { renaming = true }
+                Tool(Ic.brush, "Bezeg") { styling = true }
+                Tool(Ic.check, "Barlag") { checking = true }
+                Tool(Ic.share, "Faýllar") { menu = true }
+            }
         } else {
             fun edit(c: Chapter) = update(book.chapters.mapIndexed { i, old -> if (i == open) c else old }, typing = true)
 
             var field by remember(open) { mutableStateOf(TextFieldValue(chapter.text)) }
             // Undo, redo and replace change the text from outside the field.
             if (field.text != chapter.text) {
-                val cursor = field.selection.end.coerceAtMost(chapter.text.length)
-                field = TextFieldValue(chapter.text, TextRange(cursor))
+                val at = field.selection.end.coerceAtMost(chapter.text.length)
+                field = TextFieldValue(chapter.text, TextRange(at))
             }
             val focus = remember { FocusRequester() }
             LaunchedEffect(target, open) {
@@ -213,37 +200,41 @@ fun BookScreen(store: BookStore, id: Long, onBack: () -> Unit) {
                     target = null
                 }
             }
-            OutlinedTextField(
-                chapter.title, { edit(chapter.copy(title = it)) },
-                label = { Text("Baby\u0148 ady") }, singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Row(Modifier.horizontalScroll(rememberScrollState())) {
-                fun apply(new: TextFieldValue) {
-                    field = new
-                    update(book.chapters.mapIndexed { i, old -> if (i == open) chapter.copy(text = new.text) else old })
-                }
-                TextButton(onClick = { apply(wrap(field, "**")) }) { Text("G", fontWeight = FontWeight.Bold) }
-                TextButton(onClick = { apply(wrap(field, "*")) }) { Text("\u00dd", fontStyle = FontStyle.Italic) }
-                TextButton(onClick = { apply(prefix(field, "## ")) }) { Text("S\u00f6zba\u015fy") }
-                TextButton(onClick = { apply(prefix(field, "> ")) }) { Text("Go\u015fgy") }
-                TextButton(onClick = { cursor = field.selection.max; pickPhoto.launch("image/*") }) { Text("Surat") }
+            fun apply(new: TextFieldValue) {
+                field = new
+                update(book.chapters.mapIndexed { i, old -> if (i == open) chapter.copy(text = new.text) else old })
             }
-            OutlinedTextField(
-                field, {
+            val side = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
+            OutlinedTextField(chapter.title, { edit(chapter.copy(title = it)) },
+                placeholder = { Text("Babyň adyny ýazyň") }, singleLine = true, modifier = side)
+            OutlinedTextField(field, {
                     field = it
                     if (it.text != chapter.text) edit(chapter.copy(text = it.text))
                 },
-                label = { Text("Tekst") },
+                placeholder = { Text("Teksti şu ýere ýazyň…") },
                 textStyle = TextStyle(fontFamily = FontFamily.Serif, fontSize = 17.sp, lineHeight = 27.sp),
-                modifier = Modifier.fillMaxWidth().weight(1f).focusRequester(focus)
-            )
-            Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text("${words(chapter.text)} s\u00f6z", Modifier.weight(1f).padding(top = 12.dp))
-                TextButton(onClick = { deleting = true }) { Text("Baby poz") }
+                modifier = side.padding(top = 8.dp).weight(1f).focusRequester(focus))
+            Text("${words(chapter.text)} söz", side.padding(vertical = 4.dp), fontSize = 12.sp)
+            Row {
+                Tool(Ic.bold, "Galyň") { apply(wrap(field, "**")) }
+                Tool(Ic.italic, "Ýapgyt") { apply(wrap(field, "*")) }
+                Tool(Ic.heading, "Sözbaşy") { apply(prefix(field, "## ")) }
+                Tool(Ic.poem, "Goşgy") { apply(prefix(field, "> ")) }
+                Tool(Ic.photo, "Surat") { cursor = field.selection.max; pickPhoto.launch("image/*") }
+                Tool(Ic.trash, "Poz") { deleting = true }
             }
         }
     }
+
+    if (menu) Menu(listOfNotNull(
+        if (book.chapters.isEmpty()) null else Choice(Ic.share, "PDF çykar", "Çap etmek üçin") { export.launch("kitap.pdf") },
+        if (book.chapters.isEmpty()) null else Choice(Ic.share, "EPUB çykar", "Elektron kitap") { epub.launch("kitap.epub") },
+        Choice(Ic.open, "TXT / DOCX giriz", "Taýýar teksti baplara goş") {
+            pickText.launch(arrayOf("text/plain", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"))
+        },
+        Choice(Ic.save, "Ätiýaçlyk nusga", "Kitaby faýla sakla") { backup.launch("kitap.kitapchy.json") },
+        Choice(Ic.stats, "Statistika", "Gündelik söz maksady") { counting = true }
+    )) { menu = false }
 
     if (renaming) InfoDialog(book, { renaming = false }) {
         change(it)
