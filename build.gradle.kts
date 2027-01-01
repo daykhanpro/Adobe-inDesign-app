@@ -11,7 +11,7 @@ val manifestFile = layout.buildDirectory.file("AndroidManifest.xml").get().asFil
         """
         <manifest xmlns:android="http://schemas.android.com/apk/res/android">
           <application android:label="Kitapchy" android:theme="@android:style/Theme.Material.Light.NoActionBar">
-            <activity android:name=".MainActivity" android:exported="true"
+            <activity android:name=".MainActivity" android:exported="true" android:windowSoftInputMode="adjustResize"
               android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboard|keyboardHidden">
               <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
@@ -31,8 +31,8 @@ android {
         applicationId = "com.partsez.kitapchy"
         minSdk = 28
         targetSdk = 36
-        versionCode = 10
-        versionName = "1.0"
+        versionCode = 11
+        versionName = "1.1"
         ndk { abiFilters += "arm64-v8a" }
     }
     sourceSets.getByName("main") {
