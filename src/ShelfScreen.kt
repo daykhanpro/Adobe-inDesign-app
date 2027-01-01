@@ -1,5 +1,6 @@
 package com.partsez.kitapchy.ui.tekje
 
+import androidx.compose.foundation.lazy.LazyColumn
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -47,49 +48,35 @@ fun ShelfScreen(store: BookStore, night: Boolean, onNight: () -> Unit, onOpen: (
         }
     }
 
-    Column(
-        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding().padding(24.dp),
-        verticalArrangement = Arrangement.spacedBy(20.dp)
-    ) {
-        Text("Kitap tekj\u00e4m", color = ink, fontSize = 32.sp,
-            fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
-        Text(if (books.isEmpty()) "Ilkinji kitaby\u0148y d\u00f6ret" else "${books.size} kitap", color = ink)
-        TextButton(onClick = onNight) { Text(if (night) "Gündiz režimi" else "Gije režimi") }
-
-        Column {
-            LazyRow(
-                Modifier.fillMaxWidth().height(240.dp),
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-                verticalAlignment = Alignment.Bottom
-            ) {
-                items(books, key = { it.id }) { book -> Spine(book) { selected = book } }
-            }
-            Box(Modifier.fillMaxWidth().height(10.dp).background(ink))
+    Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding().padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text("Kitaplarym", Modifier.weight(1f), color = ink, fontSize = 30.sp,
+                fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
+            Act(Ic.open, "Faýldan dikelt") { restore.launch(arrayOf("*/*")) }
+            Act(Ic.moon, if (night) "Gündiz režimi" else "Gije režimi", onClick = onNight)
         }
-
-        selected?.let { book ->
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(20.dp)) {
-                    Text(book.title, fontSize = 22.sp, fontFamily = FontFamily.Serif)
-                    Text(book.author)
-                    Row {
-                        Button(onClick = { onOpen(book.id) }) { Text("A\u00e7") }
-                        TextButton(onClick = { deleting = true }) { Text("Poz") }
+        if (books.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
+            Text("Entek kitap ýok.\nAşakdaky “Täze kitap” düwmesine basyň.", color = ink)
+        } else LazyColumn(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            items(books, key = { it.id }) { book ->
+                Card(Modifier.fillMaxWidth().clickable { onOpen(book.id) }) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Box(Modifier.width(48.dp).height(76.dp).background(Covers[book.cover.coerceIn(Covers.indices)]))
+                        Column(Modifier.weight(1f).padding(horizontal = 14.dp)) {
+                            Text(book.title, fontSize = 19.sp, fontFamily = FontFamily.Serif,
+                                maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            Text("${book.author} · ${book.chapters.size} bap", fontSize = 13.sp)
+                        }
+                        Act(Ic.trash, "Poz") { selected = book; deleting = true }
                     }
                 }
             }
         }
-
-        Spacer(Modifier.weight(1f))
-        OutlinedButton(
-            onClick = { restore.launch(arrayOf("*/*")) },
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("Fa\u00fdldan dikelt") }
-        Button(
-            onClick = { adding = true },
-            modifier = Modifier.fillMaxWidth().height(56.dp),
-            colors = ButtonDefaults.buttonColors(containerColor = Amber, contentColor = Ink)
-        ) { Text("T\u00e4ze kitap d\u00f6ret") }
+        Button(onClick = { adding = true }, modifier = Modifier.fillMaxWidth().height(56.dp),
+            colors = ButtonDefaults.buttonColors(containerColor = Amber, contentColor = Ink)) {
+            Icon(Ic.plus, null); Spacer(Modifier.width(8.dp)); Text("Täze kitap")
+        }
     }
 
     if (adding) NewBookDialog(onDismiss = { adding = false }) { title, author ->
@@ -109,21 +96,6 @@ fun ShelfScreen(store: BookStore, night: Boolean, onNight: () -> Unit, onOpen: (
         },
         dismissButton = { TextButton(onClick = { deleting = false }) { Text("Go\u00fdbolsun") } }
     )
-}
-
-@Composable
-private fun Spine(book: Book, onClick: () -> Unit) {
-    val height = 180 + (book.title.length % 4) * 18
-    Box(
-        Modifier.width(58.dp).height(height.dp)
-            .background(Covers[book.cover.coerceIn(Covers.indices)], RoundedCornerShape(topStart = 6.dp, topEnd = 6.dp))
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(book.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis,
-            fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold,
-            modifier = Modifier.requiredWidth((height - 24).dp).rotate(-90f))
-    }
 }
 
 @Composable
