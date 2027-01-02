@@ -1,5 +1,6 @@
 package com.partsez.kitapchy.ui.yazmak
 
+import com.partsez.kitapchy.ui.theme.*
 import android.graphics.Bitmap
 import android.graphics.pdf.PdfRenderer
 import android.os.ParcelFileDescriptor
@@ -72,10 +73,10 @@ fun PreviewScreen(book: Book, onBack: () -> Unit) {
     }
 
     Column(
-        Modifier.fillMaxSize().background(Color(0xFFE3E3E0)).safeDrawingPadding().padding(16.dp),
+        Modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant).safeDrawingPadding().padding(16.dp),
         horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        TextButton(onClick = onBack, Modifier.align(Alignment.Start)) { Text("Yza") }
+        Box(Modifier.align(Alignment.Start)) { Act(Ic.back, "Yza", onClick = onBack) }
         val total by rememberUpdatedState(page?.count ?: 0)
         Box(Modifier.weight(1f).fillMaxWidth().clipToBounds().pointerInput(Unit) {
             awaitEachGesture {
@@ -113,9 +114,9 @@ fun PreviewScreen(book: Book, onBack: () -> Unit) {
         val count = page?.count ?: 0
         if (count > 1) Slider(index.toFloat(), { index = it.roundToInt() }, valueRange = 0f..(count - 1).toFloat())
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(16.dp)) {
-            Button(onClick = { index-- }, enabled = index > 0) { Text("\u2190") }
+            Button(onClick = { index-- }, enabled = index > 0) { Icon(Ic.prev, "Öňki sahypa") }
             Text("${index + 1} / $count")
-            Button(onClick = { index++ }, enabled = index < count - 1) { Text("\u2192") }
+            Button(onClick = { index++ }, enabled = index < count - 1) { Icon(Ic.next, "Indiki sahypa") }
         }
     }
 }
