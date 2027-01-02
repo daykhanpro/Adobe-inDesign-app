@@ -23,6 +23,7 @@ import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import com.partsez.kitapchy.engine.Marks
 import com.partsez.kitapchy.data.Images
 import com.partsez.kitapchy.data.Pic
 import kotlinx.coroutines.Dispatchers
@@ -66,10 +67,16 @@ val BookText = VisualTransformation { source ->
                 spans.add(Triple(SpanStyle(fontStyle = FontStyle.Italic), at, end))
                 rich(line.substring(1), at + 1)
             }
-            else -> rich(line, at)
+            else -> {
+                if (Marks.cells(line) != null) line.forEachIndexed { k, ch -> if (ch == '|') shown[at + k] = '\u2502' }
+                rich(line, at)
+            }
         }
         at = end + 1
     }
+
+    // A footnote is shown as its number; tapping it opens its text.
+    Marks.note.findAll(text).forEachIndexed { n, m -> labels[m.range.first] = (m.range.last + 1) to "[${n + 1}]" }
 
     val out = StringBuilder()
     val toShown = IntArray(text.length + 1)
@@ -106,6 +113,9 @@ fun keepPictures(old: String, new: TextFieldValue): TextFieldValue {
     val p = new.selection.start
     if (new.text.length != old.length - 1 || p !in old.indices || old.removeRange(p, p + 1) != new.text) return new
     if (old[p] == '\n') return new
+    Marks.note.findAll(old).firstOrNull { p in it.range }?.let {
+        return TextFieldValue(old.removeRange(it.range.first, it.range.last + 1), androidx.compose.ui.text.TextRange(it.range.first))
+    }
     val start = old.lastIndexOf('\n', p).let { if (it < 0) 0 else it + 1 }
     val end = old.indexOf('\n', p).let { if (it < 0) old.length else it }
     if (Images.parse(old.substring(start, end)) == null) return new
@@ -128,15 +138,14 @@ private fun Thumb(name: String, modifier: Modifier) {
 
 /** The chapter's pictures; tapping one opens its size and place settings. */
 @Composable
-fun PictureStrip(text: String, compact: Boolean, onChange: (String) -> Unit) {
+fun PictureStrip(text: String, compact: Boolean, selected: Int?, onSelect: (Int?) -> Unit, onChange: (String) -> Unit) {
     val lines = text.split('\n')
     val found = lines.indices.filter { Images.parse(lines[it]) != null }
-    var selected by remember { mutableStateOf<Int?>(null) }
     if (found.isEmpty()) return
     if (!compact) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         found.forEachIndexed { n, index ->
-            Column(Modifier.clickable { selected = index }, horizontalAlignment = Alignment.CenterHorizontally) {
+            Column(Modifier.clickable { onSelect(index) }, horizontalAlignment = Alignment.CenterHorizontally) {
                 Thumb(Images.parse(lines[index])!!.name, Modifier.size(56.dp))
                 Text("Surat ${n + 1}", fontSize = 11.sp)
             }
@@ -149,10 +158,10 @@ fun PictureStrip(text: String, compact: Boolean, onChange: (String) -> Unit) {
         val to = index + by
         if (to !in lines.indices) return
         onChange(lines.toMutableList().apply { add(to, removeAt(index)) }.joinToString("\n"))
-        selected = to
+        onSelect(to)
     }
     AlertDialog(
-        onDismissRequest = { selected = null },
+        onDismissRequest = { onSelect(null) },
         title = { Text("Surat sazlamalary") },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -182,11 +191,11 @@ fun PictureStrip(text: String, compact: Boolean, onChange: (String) -> Unit) {
                     OutlinedButton({ move(1) }, enabled = index < lines.lastIndex) { Icon(Ic.down, null); Text("Aşak") }
                 }
                 TextButton({
-                    selected = null
+                    onSelect(null)
                     onChange(lines.filterIndexed { i, _ -> i != index }.joinToString("\n"))
                 }) { Text("Suraty aýyr") }
             }
         },
-        confirmButton = { TextButton({ selected = null }) { Text("Taýýar") } }
+        confirmButton = { TextButton({ onSelect(null) }) { Text("Taýýar") } }
     )
 }
