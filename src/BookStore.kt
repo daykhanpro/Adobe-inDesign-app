@@ -27,8 +27,11 @@ data class Design(
 data class Frame(
     val page: Int, val type: String, val x: Float, val y: Float, val w: Float, val h: Float,
     val text: String = "", val image: String = "", val color: Int = 0xFF14213D.toInt(),
-    val textSize: Int = 14, val filled: Boolean = true, val behind: Boolean = false
-)
+    val textSize: Int = 14, val filled: Boolean = true, val behind: Boolean = false, val all: Boolean = false
+) {
+    /** Is the frame seen on this page? */
+    fun on(index: Int) = all || page == index
+}
 
 data class Book(val id: Long, val title: String, val author: String, val chapters: List<Chapter> = emptyList(),
     val style: Int = 0, val cover: Int = (id % 4).toInt(), val toc: Boolean = true,
@@ -233,7 +236,7 @@ class BookStore(context: Context) {
                     out.put(JSONObject().put("page", it.page).put("type", it.type).put("x", it.x.toDouble())
                         .put("y", it.y.toDouble()).put("w", it.w.toDouble()).put("h", it.h.toDouble())
                         .put("text", it.text).put("image", it.image).put("color", it.color)
-                        .put("textSize", it.textSize).put("filled", it.filled).put("behind", it.behind))
+                        .put("textSize", it.textSize).put("filled", it.filled).put("behind", it.behind).put("all", it.all))
                 }
             })
             .put("design", with(book.design) {
@@ -257,7 +260,7 @@ class BookStore(context: Context) {
         fun n(key: String) = f.getDouble(key).toFloat()
         Frame(f.getInt("page"), f.getString("type"), n("x"), n("y"), n("w"), n("h"), f.optString("text"),
             f.optString("image"), f.getInt("color"), f.optInt("textSize", 14), f.optBoolean("filled", true),
-            f.optBoolean("behind"))
+            f.optBoolean("behind"), f.optBoolean("all"))
     }
 
     private fun fromJson(o: JSONObject): Book {
