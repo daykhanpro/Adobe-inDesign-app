@@ -1,5 +1,7 @@
 package com.partsez.kitapchy.ui.yazmak
 
+import androidx.compose.ui.graphics.luminance
+import com.partsez.kitapchy.ui.theme.*
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.RectF
@@ -55,6 +57,9 @@ fun FrameScreen(book: Book, onChange: (Book) -> Unit, onBack: () -> Unit) {
     var frames by remember { mutableStateOf(book.frames) }
     var selected by remember { mutableStateOf(-1) }
     val undo = remember { mutableStateListOf<List<Frame>>() }
+    val redo = remember { mutableStateListOf<List<Frame>>() }
+    var lastTyped by remember { mutableStateOf(0L) }
+    var typedFrame by remember { mutableStateOf(-1) }
     val pictures = remember { mutableMapOf<String, Bitmap?>() }
 
     val plain = book.copy(frames = emptyList())
@@ -77,6 +82,8 @@ fun FrameScreen(book: Book, onChange: (Book) -> Unit, onBack: () -> Unit) {
     val count = maxOf(content?.count ?: 1, (frames.filter { !it.all }.maxOfOrNull { it.page } ?: 0) + 1, index + 1)
 
     fun snapshot() {
+        redo.clear()
+        lastTyped = 0L
         undo.add(book.frames)
         if (undo.size > 50) undo.removeAt(0)
     }
@@ -84,6 +91,25 @@ fun FrameScreen(book: Book, onChange: (Book) -> Unit, onBack: () -> Unit) {
         snapshot()
         frames = new
         onChange(book.copy(frames = new))
+    }
+    /** Quick keystrokes in one text frame make a single undo step. */
+    fun type(value: String) {
+        if (selected !in frames.indices) return
+        val now = System.currentTimeMillis()
+        val new = frames.mapIndexed { i, f -> if (i == selected) f.copy(text = value) else f }
+        if (selected != typedFrame || now - lastTyped > 1000) snapshot()
+        frames = new
+        onChange(book.copy(frames = new))
+        typedFrame = selected
+        lastTyped = now
+    }
+    fun step(from: MutableList<List<Frame>>, to: MutableList<List<Frame>>) {
+        if (from.isEmpty()) return
+        to.add(book.frames)
+        frames = from.removeAt(from.lastIndex)
+        selected = -1
+        lastTyped = 0L
+        onChange(book.copy(frames = frames))
     }
     fun edit(change: (Frame) -> Frame) {
         if (selected in frames.indices) commit(frames.mapIndexed { i, f -> if (i == selected) change(f) else f })
@@ -116,19 +142,14 @@ fun FrameScreen(book: Book, onChange: (Book) -> Unit, onBack: () -> Unit) {
 
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
         Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-            TextButton(onBack) { Text("Yza") }
+            Act(Ic.back, "Yza", onClick = onBack)
             Spacer(Modifier.weight(1f))
-            TextButton({ index--; selected = -1 }, enabled = index > 0) { Text("\u2190") }
+            Act(Ic.prev, "Öňki sahypa", index > 0) { index--; selected = -1 }
             Text("${index + 1} / $count")
-            TextButton({ index++; selected = -1 }, enabled = index < count - 1) { Text("\u2192") }
+            Act(Ic.next, "Indiki sahypa", index < count - 1) { index++; selected = -1 }
             Spacer(Modifier.weight(1f))
-            TextButton({
-                if (undo.isNotEmpty()) {
-                    frames = undo.removeAt(undo.lastIndex)
-                    selected = -1
-                    onChange(book.copy(frames = frames))
-                }
-            }, enabled = undo.isNotEmpty()) { Text("Yza gaýtar") }
+            Act(Ic.undo, "Yza gaýtar", undo.isNotEmpty()) { step(undo, redo) }
+            Act(Ic.redo, "Öňe gaýtar", redo.isNotEmpty()) { step(redo, undo) }
         }
         val (pageW, pageH) = PdfExporter.pageSize(book)
         Box(Modifier.weight(1f).fillMaxWidth().background(Color(0xFFBDBDB8)).padding(12.dp),
@@ -144,6 +165,8 @@ fun FrameScreen(book: Book, onChange: (Book) -> Unit, onBack: () -> Unit) {
                     fun finish() {
                         if (moved) {
                             undo.add(before)
+                            redo.clear()
+                            lastTyped = 0L
                             save(latest.copy(frames = frames))
                         }
                         moved = false
@@ -197,34 +220,38 @@ fun FrameScreen(book: Book, onChange: (Book) -> Unit, onBack: () -> Unit) {
                 }
             }
         }
-        Column(Modifier.height(230.dp).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
+        Column(Modifier.weight(0.8f).verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AssistChip({ add("text") }, { Text("+ Tekst") })
-                AssistChip({ pick.launch("image/*") }, { Text("+ Surat") })
-                AssistChip({ add("rect") }, { Text("+ Dörtburçluk") })
-                AssistChip({ add("oval") }, { Text("+ Tegelek") })
-                AssistChip({ add("line") }, { Text("+ Çyzyk") })
+                AssistChip({ add("text") }, { Text("Tekst") }, leadingIcon = { Icon(Ic.text, null) })
+                AssistChip({ pick.launch("image/*") }, { Text("Surat") }, leadingIcon = { Icon(Ic.photo, null) })
+                AssistChip({ add("rect") }, { Text("Dörtburçluk") }, leadingIcon = { Icon(Ic.rect, null) })
+                AssistChip({ add("oval") }, { Text("Tegelek") }, leadingIcon = { Icon(Ic.oval, null) })
+                AssistChip({ add("line") }, { Text("Çyzyk") }, leadingIcon = { Icon(Ic.line, null) })
             }
             val f = frames.getOrNull(selected)?.takeIf { it.on(index) }
             if (f == null) Text("Obýekt goşuň ýa-da üstüne basyp saýlaň. Süýşürip ýerini, gök tegelek bilen ölçegini üýtgediň.")
             else {
                 if (f.type == "text") {
                     var text by remember(selected, index) { mutableStateOf(f.text) }
-                    OutlinedTextField(text, { text = it; edit { old -> old.copy(text = text) } },
+                    OutlinedTextField(text, { text = it; type(it) },
                         Modifier.fillMaxWidth(), label = { Text("Tekst") })
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text("Harp: ${f.textSize}", Modifier.weight(1f))
-                        OutlinedButton({ edit { it.copy(textSize = (it.textSize - 2).coerceAtLeast(6)) } }) { Text("−") }
+                        OutlinedButton({ edit { it.copy(textSize = (it.textSize - 2).coerceAtLeast(6)) } }) { Icon(Ic.minus, "Kiçelt") }
                         Spacer(Modifier.width(8.dp))
-                        OutlinedButton({ edit { it.copy(textSize = (it.textSize + 2).coerceAtMost(96)) } }) { Text("+") }
+                        OutlinedButton({ edit { it.copy(textSize = (it.textSize + 2).coerceAtMost(96)) } }) { Icon(Ic.plus, "Ulalt") }
                     }
                 }
                 if (f.type != "image") Row(Modifier.horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     Palette.forEach { color ->
                         Box(Modifier.size(36.dp).background(Color.Gray, CircleShape).padding(2.dp)
-                            .background(Color(color), CircleShape).clickable { edit { it.copy(color = color) } })
+                            .background(Color(color), CircleShape).clickable { edit { it.copy(color = color) } },
+                            contentAlignment = Alignment.Center) {
+                            if (f.color == color) Icon(Ic.check, "Saýlanan reňk",
+                                tint = if (Color(color).luminance() > 0.5f) Color.Black else Color.White)
+                        }
                     }
                 }
                 if (f.type == "rect" || f.type == "oval") Row(verticalAlignment = Alignment.CenterVertically) {
@@ -244,16 +271,16 @@ fun FrameScreen(book: Book, onChange: (Book) -> Unit, onBack: () -> Unit) {
                         val to = frames.lastIndex
                         commit(frames.toMutableList().apply { add(removeAt(selected)) })
                         selected = to
-                    }) { Text("Öňe çykar") }
+                    }) { Icon(Ic.toFront, null); Text(" Üste goý") }
                     OutlinedButton({
                         commit(frames.toMutableList().apply { add(0, removeAt(selected)) })
                         selected = 0
-                    }) { Text("Yza geçir") }
+                    }) { Icon(Ic.toBack, null); Text(" Aşak goý") }
                     OutlinedButton({
                         val at = selected
                         selected = -1
                         commit(frames.filterIndexed { i, _ -> i != at })
-                    }) { Text("Poz") }
+                    }) { Icon(Ic.trash, null); Text(" Poz") }
                 }
             }
         }
