@@ -82,10 +82,16 @@ fun ShelfScreen(store: BookStore, night: Boolean, onNight: () -> Unit, onOpen: (
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Kitaplarym", Modifier.weight(1f), color = ink, fontSize = 30.sp,
                 fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
-            TextButton({ restore.launch(arrayOf("*/*")) }) {
-                Icon(Ic.open, null); Spacer(Modifier.width(4.dp)); Text("Dikelt")
+            Box {
+                var more by remember { mutableStateOf(false) }
+                Act(Ic.more, "Ýene") { more = true }
+                DropdownMenu(more, { more = false }) {
+                    DropdownMenuItem({ Text("Faýldan dikelt") }, { more = false; restore.launch(arrayOf("*/*")) },
+                        leadingIcon = { Icon(Ic.open, null) })
+                    DropdownMenuItem({ Text(if (night) "Gündiz režimi" else "Gije režimi") }, { more = false; onNight() },
+                        leadingIcon = { Icon(Ic.moon, null) })
+                }
             }
-            Act(Ic.moon, if (night) "Gündiz režimi" else "Gije režimi", onClick = onNight)
         }
         if (books.isNotEmpty()) {
             OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(),
@@ -109,7 +115,15 @@ fun ShelfScreen(store: BookStore, night: Boolean, onNight: () -> Unit, onOpen: (
                                 maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text("${book.author} · ${book.chapters.size} bap", fontSize = 13.sp)
                         }
-                        Act(Ic.trash, "Poz") { store.delete(book.id); books = store.load(); deleted = store.deleted }
+                        Box {
+                            var more by remember { mutableStateOf(false) }
+                            Act(Ic.more, "Kitap menýusy") { more = true }
+                            DropdownMenu(more, { more = false }) {
+                                DropdownMenuItem({ Text("Kitaby poz") },
+                                    { more = false; store.delete(book.id); books = store.load(); deleted = store.deleted },
+                                    leadingIcon = { Icon(Ic.trash, null) })
+                            }
+                        }
                     }
                 }
             }
