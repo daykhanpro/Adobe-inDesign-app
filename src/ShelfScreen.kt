@@ -38,9 +38,7 @@ import com.partsez.kitapchy.ui.theme.*
 fun ShelfScreen(store: BookStore, night: Boolean, onNight: () -> Unit, onOpen: (Long) -> Unit) {
     val ink = MaterialTheme.colorScheme.onBackground
     var books by remember { mutableStateOf(store.load()) }
-    var selected by remember { mutableStateOf<Book?>(null) }
     var adding by remember { mutableStateOf(false) }
-    var deleting by remember { mutableStateOf(false) }
 
     fun update(list: List<Book>) { books = list; store.save(list) }
 
@@ -84,7 +82,9 @@ fun ShelfScreen(store: BookStore, night: Boolean, onNight: () -> Unit, onOpen: (
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Kitaplarym", Modifier.weight(1f), color = ink, fontSize = 30.sp,
                 fontFamily = FontFamily.Serif, fontWeight = FontWeight.Bold)
-            Act(Ic.open, "Faýldan dikelt") { restore.launch(arrayOf("*/*")) }
+            TextButton({ restore.launch(arrayOf("*/*")) }) {
+                Icon(Ic.open, null); Spacer(Modifier.width(4.dp)); Text("Dikelt")
+            }
             Act(Ic.moon, if (night) "Gündiz režimi" else "Gije režimi", onClick = onNight)
         }
         if (books.isNotEmpty()) {
@@ -109,7 +109,7 @@ fun ShelfScreen(store: BookStore, night: Boolean, onNight: () -> Unit, onOpen: (
                                 maxLines = 2, overflow = TextOverflow.Ellipsis)
                             Text("${book.author} · ${book.chapters.size} bap", fontSize = 13.sp)
                         }
-                        Act(Ic.trash, "Poz") { selected = book; deleting = true }
+                        Act(Ic.trash, "Poz") { store.delete(book.id); books = store.load(); deleted = store.deleted }
                     }
                 }
             }
@@ -128,19 +128,7 @@ fun ShelfScreen(store: BookStore, night: Boolean, onNight: () -> Unit, onOpen: (
         adding = false
     }
 
-    val target = selected
-    if (deleting && target != null) AlertDialog(
-        onDismissRequest = { deleting = false },
-        title = { Text("Kitaby pozmaly my?") },
-        text = { Text(target.title) },
-        confirmButton = {
-            TextButton(onClick = {
-                store.delete(target.id); books = store.load(); deleted = store.deleted
-                selected = null; deleting = false
-            }) { Text("Poz") }
-        },
-        dismissButton = { TextButton(onClick = { deleting = false }) { Text("Go\u00fdbolsun") } }
-    )
+
 }
 
 @Composable
