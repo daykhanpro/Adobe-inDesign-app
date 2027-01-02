@@ -1,5 +1,6 @@
 package com.partsez.kitapchy.ui.yazmak
 
+import com.partsez.kitapchy.ui.theme.*
 import android.graphics.BitmapFactory
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
@@ -54,7 +55,7 @@ val BookText = VisualTransformation { source ->
     text.split('\n').forEach { line ->
         val end = at + line.length
         when {
-            Images.parse(line) != null -> labels[at] = end to "\uD83D\uDDBC Surat ${++pictures}"
+            Images.parse(line) != null -> labels[at] = end to "[ Surat ${++pictures} ]"
             line.startsWith("## ") -> {
                 for (i in at until at + 3) hidden[i] = true
                 spans.add(Triple(SpanStyle(fontSize = 21.sp, fontWeight = FontWeight.Bold), at, end))
@@ -127,12 +128,12 @@ private fun Thumb(name: String, modifier: Modifier) {
 
 /** The chapter's pictures; tapping one opens its size and place settings. */
 @Composable
-fun PictureStrip(text: String, onChange: (String) -> Unit) {
+fun PictureStrip(text: String, compact: Boolean, onChange: (String) -> Unit) {
     val lines = text.split('\n')
     val found = lines.indices.filter { Images.parse(lines[it]) != null }
     var selected by remember { mutableStateOf<Int?>(null) }
     if (found.isEmpty()) return
-    Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
+    if (!compact) Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).padding(horizontal = 16.dp),
         horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         found.forEachIndexed { n, index ->
             Column(Modifier.clickable { selected = index }, horizontalAlignment = Alignment.CenterHorizontally) {
@@ -177,8 +178,8 @@ fun PictureStrip(text: String, onChange: (String) -> Unit) {
                 OutlinedTextField(caption, { caption = it.replace("\n", " "); set(pic.copy(caption = caption)) },
                     label = { Text("Surat astyndaky ýazgy") }, singleLine = true)
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedButton({ move(-1) }, enabled = index > 0) { Text("\u2191 Ýokary") }
-                    OutlinedButton({ move(1) }, enabled = index < lines.lastIndex) { Text("\u2193 Aşak") }
+                    OutlinedButton({ move(-1) }, enabled = index > 0) { Icon(Ic.up, null); Text("Ýokary") }
+                    OutlinedButton({ move(1) }, enabled = index < lines.lastIndex) { Icon(Ic.down, null); Text("Aşak") }
                 }
                 TextButton({
                     selected = null
