@@ -31,8 +31,8 @@ android {
         applicationId = "com.partsez.kitapchy"
         minSdk = 28
         targetSdk = 36
-        versionCode = 11
-        versionName = "1.1"
+        versionCode = 16
+        versionName = "1.6"
         ndk { abiFilters += "arm64-v8a" }
     }
     sourceSets.getByName("main") {
