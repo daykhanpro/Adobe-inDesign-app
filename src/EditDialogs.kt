@@ -1,5 +1,9 @@
 package com.partsez.kitapchy.ui.yazmak
 
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import com.partsez.kitapchy.ui.theme.*
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -52,34 +56,31 @@ fun FindDialog(
         confirmButton = { TextButton({ confirming = false; replaceAll() }) { Text("Hawa") } },
         dismissButton = { TextButton({ confirming = false }) { Text("Goýbolsun") } }
     )
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text("G\u00f6zle we \u00e7aly\u015f") },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                OutlinedTextField(query, { query = it }, label = { Text("G\u00f6zlenýän s\u00f6z") }, singleLine = true)
-                OutlinedTextField(replacement, { replacement = it }, label = { Text("T\u00e4ze s\u00f6z") }, singleLine = true)
-                Text("${matches.size} sany tapyldy")
-                LazyColumn(Modifier.heightIn(max = 200.dp)) {
+    Dialog(onDismiss, DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
+        Surface(Modifier.fillMaxSize()) {
+            Column(Modifier.safeDrawingPadding().padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Act(Ic.back, "Yza", onClick = onDismiss)
+                    Text("Gözle we çalyş", style = MaterialTheme.typography.titleLarge)
+                }
+                OutlinedTextField(query, { query = it }, Modifier.fillMaxWidth(), label = { Text("Gözlenýän söz") }, singleLine = true)
+                OutlinedTextField(replacement, { replacement = it }, Modifier.fillMaxWidth(), label = { Text("Täze söz") }, singleLine = true)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("${matches.size} sany tapyldy", Modifier.weight(1f))
+                    TextButton({ confirming = true }, enabled = matches.isNotEmpty()) { Text("Hemmesini çalyş") }
+                }
+                LazyColumn(Modifier.weight(1f)) {
                     items(matches) { m ->
                         val text = chapters[m.chapter].text
-                        val around = text.substring(maxOf(0, m.start - 20), minOf(text.length, m.end + 20))
-                        Text(
-                            "Bap ${m.chapter + 1}: \u2026${around.replace('\n', ' ')}\u2026",
-                            Modifier.fillMaxWidth().clickable { onOpen(m) }.padding(vertical = 10.dp)
-                        )
+                        val around = text.substring(maxOf(0, m.start - 40), minOf(text.length, m.end + 40))
+                        Text("Bap ${m.chapter + 1}: …${around.replace('\n', ' ')}…",
+                            Modifier.fillMaxWidth().clickable { onOpen(m) }.padding(vertical = 12.dp))
+                        HorizontalDivider()
                     }
                 }
             }
-        },
-        confirmButton = {
-            TextButton(
-                enabled = matches.isNotEmpty(),
-                onClick = { confirming = true }
-            ) { Text("Hemmesini \u00e7aly\u015f") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("\u00ddap") } }
-    )
+        }
+    }
 }
 
 @Composable
