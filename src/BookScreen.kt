@@ -1,5 +1,6 @@
 package com.partsez.kitapchy.ui.yazmak
 
+import androidx.compose.ui.focus.onFocusChanged
 import com.partsez.kitapchy.ui.theme.*
 import android.net.Uri
 import android.widget.Toast
@@ -55,6 +56,7 @@ import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.ui.input.pointer.pointerInput
 
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun BookScreen(store: BookStore, id: Long, onBack: () -> Unit) {
     var book by remember { mutableStateOf(store.load().first { it.id == id }) }
@@ -94,9 +96,8 @@ fun BookScreen(store: BookStore, id: Long, onBack: () -> Unit) {
         lastTyped = 0L
         change(book.copy(chapters = from.removeAt(from.lastIndex)))
     }
-    fun move(i: Int, by: Int) =
-        update(book.chapters.toMutableList().apply { add(i + by, removeAt(i)) })
 
+    var warnEpub by remember { mutableStateOf(false) }
     var renaming by remember { mutableStateOf(false) }
     var finding by remember { mutableStateOf(false) }
     var previewing by remember { mutableStateOf(false) }
@@ -174,14 +175,20 @@ fun BookScreen(store: BookStore, id: Long, onBack: () -> Unit) {
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
         Row(Modifier.fillMaxWidth().padding(4.dp), verticalAlignment = Alignment.CenterVertically) {
             Act(Ic.back, "Yza") { back() }
-            Text(if (chapter == null) book.title else "${open + 1}-nji bap", Modifier.weight(1f),
+            Text(if (chapter == null) book.title else "${ordinal(open + 1)} bap", Modifier.weight(1f),
                 fontSize = 20.sp, fontFamily = FontFamily.Serif, maxLines = 1)
-            if (chapter != null) {
-                Act(Ic.undo, "Yza gaýtar", undo.isNotEmpty()) { step(undo, redo) }
-                Act(Ic.redo, "Öňe gaýtar", redo.isNotEmpty()) { step(redo, undo) }
-            }
+            Act(Ic.undo, "Yza gaýtar", undo.isNotEmpty()) { step(undo, redo) }
+            Act(Ic.redo, "Öňe gaýtar", redo.isNotEmpty()) { step(redo, undo) }
             Act(Ic.search, "Gözle") { finding = true }
             if (chapter == null) Act(Ic.eye, "Gör") { previewing = true }
+            else Box {
+                var more by remember { mutableStateOf(false) }
+                Act(Ic.more, "Ýene") { more = true }
+                DropdownMenu(more, { more = false }) {
+                    DropdownMenuItem({ Text("Baby pozmak") }, { more = false; deleting = true },
+                        leadingIcon = { Icon(Ic.trash, null) })
+                }
+            }
         }
         if (chapter == null) {
             if (book.chapters.isEmpty()) Box(Modifier.weight(1f).fillMaxWidth().padding(32.dp), contentAlignment = Alignment.Center) {
@@ -198,7 +205,7 @@ fun BookScreen(store: BookStore, id: Long, onBack: () -> Unit) {
                 drag = null
                 dragged = -1
             }
-            Text("Tertibi üýtgetmek üçin baby basyp saklap süýşüriň", Modifier.padding(horizontal = 16.dp), fontSize = 12.sp)
+            if (book.chapters.size > 1) Text("Tertibi üýtgetmek üçin baby basyp saklap süýşüriň", Modifier.padding(horizontal = 16.dp), fontSize = 12.sp)
             LazyColumn(Modifier.weight(1f).padding(horizontal = 16.dp).pointerInput(Unit) {
                 detectDragGesturesAfterLongPress(
                     onDragStart = { at -> under(at.y)?.let { dragged = it; drag = book.chapters } },
@@ -227,8 +234,6 @@ fun BookScreen(store: BookStore, id: Long, onBack: () -> Unit) {
                                 Text("${i + 1}. " + c.title.ifBlank { "Atsyz bap" }, fontSize = 17.sp)
                                 Text("${words(c.text)} söz", fontSize = 12.sp)
                             }
-                            Act(Ic.up, "Ýokary", i > 0) { move(i, -1) }
-                            Act(Ic.down, "Aşak", i < book.chapters.lastIndex) { move(i, 1) }
                         }
                     }
                 }
@@ -242,7 +247,7 @@ fun BookScreen(store: BookStore, id: Long, onBack: () -> Unit) {
             Row {
                 Tool(Ic.info, "Maglumat") { renaming = true }
                 Tool(Ic.brush, "Bezeg") { styling = true }
-                Tool(Ic.photo, "Sahypa") { framing = true }
+                Tool(Ic.shapes, "Obýektler") { framing = true }
                 Tool(Ic.check, "Barlag") { checking = true }
                 Tool(Ic.share, "Faýllar") { menu = true }
             }
@@ -269,7 +274,10 @@ fun BookScreen(store: BookStore, id: Long, onBack: () -> Unit) {
                 update(book.chapters.mapIndexed { i, old -> if (i == open) chapter.copy(text = new.text) else old })
             }
             val side = Modifier.fillMaxWidth().padding(horizontal = 16.dp)
-            OutlinedTextField(chapter.title, { edit(chapter.copy(title = it)) },
+            // While the text is being typed, everything but the text and the tools steps aside.
+            var typing by remember { mutableStateOf(false) }
+            val compact = WindowInsets.isImeVisible && typing
+            if (!compact) OutlinedTextField(chapter.title, { edit(chapter.copy(title = it)) },
                 placeholder = { Text("Babyň adyny ýazyň") }, singleLine = true, modifier = side)
             OutlinedTextField(field, {
                     val new = keepPictures(field.text, it)
@@ -279,9 +287,9 @@ fun BookScreen(store: BookStore, id: Long, onBack: () -> Unit) {
                 visualTransformation = BookText,
                 placeholder = { Text("Teksti şu ýere ýazyň…") },
                 textStyle = TextStyle(fontFamily = FontFamily.Serif, fontSize = 17.sp, lineHeight = 27.sp),
-                modifier = side.padding(top = 8.dp).weight(1f).focusRequester(focus))
-            Text("${words(chapter.text)} söz", side.padding(vertical = 4.dp), fontSize = 12.sp)
-            PictureStrip(chapter.text) { text ->
+                modifier = side.padding(top = 8.dp).weight(1f).focusRequester(focus).onFocusChanged { typing = it.isFocused })
+            if (!compact) Text("${words(chapter.text)} söz", side.padding(vertical = 4.dp), fontSize = 12.sp)
+            PictureStrip(chapter.text, compact) { text ->
                 update(book.chapters.mapIndexed { i, old -> if (i == open) chapter.copy(text = text) else old })
             }
             fun insert(block: String) {
@@ -289,30 +297,35 @@ fun BookScreen(store: BookStore, id: Long, onBack: () -> Unit) {
                 val out = field.text.substring(0, at) + block + field.text.substring(at)
                 apply(TextFieldValue(out, TextRange(at + block.length)))
             }
-            Row(side, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                AssistChip({ insert("\n| Sütün 1 | Sütün 2 |\n|  |  |\n") }, { Text("+ Jedwel") })
-                AssistChip({ insert("[^Bellik]") }, { Text("+ Sahypa aşagy bellik") })
-            }
             Row {
-                Tool(Ic.bold, "Galyň") { apply(wrap(field, "**")) }
-                Tool(Ic.italic, "Ýapgyt") { apply(wrap(field, "*")) }
-                Tool(Ic.heading, "Sözbaşy") { apply(prefix(field, "## ")) }
-                Tool(Ic.poem, "Goşgy") { apply(prefix(field, "> ")) }
-                Tool(Ic.photo, "Surat") { cursor = field.selection.max; pickPhoto.launch("image/*") }
-                Tool(Ic.trash, "Poz") { deleting = true }
+                Tool(Ic.bold, "Galyň", label = !compact) { apply(wrap(field, "**")) }
+                Tool(Ic.italic, "Ýapgyt", label = !compact) { apply(wrap(field, "*")) }
+                Tool(Ic.heading, "Sözbaşy", label = !compact) { apply(prefix(field, "## ")) }
+                Tool(Ic.poem, "Goşgy", label = !compact) { apply(prefix(field, "> ")) }
+                Tool(Ic.photo, "Surat", label = !compact) { cursor = field.selection.max; pickPhoto.launch("image/*") }
+                Tool(Ic.table, "Jedwel", label = !compact) { insert("\n| Sütün 1 | Sütün 2 |\n|  |  |\n") }
+                Tool(Ic.note, "Bellik", label = !compact) { insert("[^Bellik]") }
             }
         }
     }
 
     if (menu) Menu(listOfNotNull(
         if (book.chapters.isEmpty()) null else Choice(Ic.share, "PDF çykar", "Çap etmek üçin") { export.launch("kitap.pdf") },
-        if (book.chapters.isEmpty()) null else Choice(Ic.share, "EPUB çykar", "Elektron kitap") { epub.launch("kitap.epub") },
+        if (book.chapters.isEmpty()) null else Choice(Ic.share, "EPUB çykar", "Elektron kitap") { if (book.frames.isEmpty()) epub.launch("kitap.epub") else warnEpub = true },
         Choice(Ic.open, "TXT / DOCX giriz", "Taýýar teksti baplara goş") {
             pickText.launch(arrayOf("text/plain", "application/vnd.openxmlformats-officedocument.wordprocessingml.document"))
         },
         Choice(Ic.save, "Ätiýaçlyk nusga", "Kitaby faýla sakla") { backup.launch("kitap.kitapchy.json") },
         Choice(Ic.stats, "Statistika", "Gündelik söz maksady") { counting = true }
     )) { menu = false }
+
+    if (warnEpub) AlertDialog(
+        onDismissRequest = { warnEpub = false },
+        title = { Text("EPUB-da obýektler bolmaz") },
+        text = { Text("“Obýektler” ekranynda goşan tekst, surat we şekilleriňiz EPUB faýlyna geçmeýär. PDF-de olar saklanýar.") },
+        confirmButton = { TextButton({ warnEpub = false; epub.launch("kitap.epub") }) { Text("Dowam et") } },
+        dismissButton = { TextButton({ warnEpub = false }) { Text("Goýbolsun") } }
+    )
 
     if (renaming) InfoDialog(book, { renaming = false }) {
         change(it)
@@ -385,6 +398,10 @@ fun BookScreen(store: BookStore, id: Long, onBack: () -> Unit) {
         dismissButton = { TextButton(onClick = { deleting = false }) { Text("Go\u00fdbolsun") } }
     )
 }
+
+/** Turkmen ordinal: 6-njy, 9-njy, 10-njy, but 7-nji, 20-nji, 100-nji. */
+private fun ordinal(n: Int) =
+    "$n-" + if (n % 10 == 6 || n % 10 == 9 || n % 100 in listOf(10, 30, 40, 60, 90)) "njy" else "nji"
 
 private fun words(text: String) = text.split(Regex("\\s+")).count { it.isNotBlank() }
 
