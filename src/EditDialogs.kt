@@ -37,6 +37,21 @@ fun FindDialog(
     var query by remember { mutableStateOf("") }
     var replacement by remember { mutableStateOf("") }
     val matches = remember(chapters, query) { find(chapters, query) }
+    var confirming by remember { mutableStateOf(false) }
+    fun replaceAll() = onReplace(chapters.map { c ->
+        c.copy(text = c.text.split('\n').joinToString("\n") {
+            if (Images.marker.matches(it.trim())) it
+            else it.replace(query, replacement, ignoreCase = true)
+        })
+    })
+    if (confirming) AlertDialog(
+        onDismissRequest = { confirming = false },
+        title = { Text(if (replacement.isEmpty()) "Sözleri pozmaly my?" else "Hemmesini çalyşmaly my?") },
+        text = { Text(if (replacement.isEmpty()) "${matches.size} ýerde “$query” pozular."
+            else "${matches.size} ýerde “$query” → “$replacement”.") },
+        confirmButton = { TextButton({ confirming = false; replaceAll() }) { Text("Hawa") } },
+        dismissButton = { TextButton({ confirming = false }) { Text("Goýbolsun") } }
+    )
     AlertDialog(
         onDismissRequest = onDismiss,
         title = { Text("G\u00f6zle we \u00e7aly\u015f") },
@@ -60,14 +75,7 @@ fun FindDialog(
         confirmButton = {
             TextButton(
                 enabled = matches.isNotEmpty(),
-                onClick = {
-                    onReplace(chapters.map { c ->
-                        c.copy(text = c.text.split('\n').joinToString("\n") {
-                            if (Images.marker.matches(it.trim())) it
-                            else it.replace(query, replacement, ignoreCase = true)
-                        })
-                    })
-                }
+                onClick = { confirming = true }
             ) { Text("Hemmesini \u00e7aly\u015f") }
         },
         dismissButton = { TextButton(onClick = onDismiss) { Text("\u00ddap") } }
