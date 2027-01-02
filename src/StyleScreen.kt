@@ -1,5 +1,9 @@
 package com.partsez.kitapchy.ui.yazmak
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import com.partsez.kitapchy.ui.theme.*
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -57,7 +61,7 @@ fun StyleScreen(book: Book, onChange: (Book) -> Unit, onCover: () -> Unit, onPho
     Column(Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background).safeDrawingPadding()) {
         Row(Modifier.padding(horizontal = 8.dp), verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            TextButton(onBack) { Text("Yza") }
+            Act(Ic.back, "Yza", onClick = onBack)
             Spacer(Modifier.weight(1f))
             FilterChip(!cover, { cover = false }, { Text("Sahypa") })
             FilterChip(cover, { cover = true }, { Text("Daşlyk") })
@@ -69,34 +73,83 @@ fun StyleScreen(book: Book, onChange: (Book) -> Unit, onCover: () -> Unit, onPho
             else if (shown == null) CircularProgressIndicator()
             else Image(shown.bitmap.asImageBitmap(), "Öňünden görnüş", Modifier.fillMaxSize())
         }
-        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),
+        val pageScroll = rememberScrollState()
+        val coverScroll = rememberScrollState()
+        Column(Modifier.weight(1f).verticalScroll(if (cover) coverScroll else pageScroll).padding(16.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PageSizes.forEachIndexed { i, s -> FilterChip(book.size == i, { onChange(book.copy(size = i)) }, { Text(s.name) }) }
-            }
-            Styles.forEachIndexed { i, style -> FilterChip(book.style == i, { onChange(book.copy(style = i)) }, { Text(style.name) }) }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Sahypa başynda kitabyň ady", Modifier.weight(1f))
-                Switch(book.header, { onChange(book.copy(header = it)) })
-            }
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Mazmun sahypasy", Modifier.weight(1f))
-                Switch(book.toc, { onChange(book.copy(toc = it)) })
-            }
-            Text("Daşlygyň reňki")
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                Covers.forEachIndexed { i, color ->
-                    Box(Modifier.size(44.dp).background(color, CircleShape)
-                        .clickable { cover = true; onChange(book.copy(cover = i)) },
-                        contentAlignment = Alignment.Center) { if (book.cover == i) Text("\u2713", color = Color.White) }
+            if (cover) {
+                Section("Reňk")
+                Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Covers.forEachIndexed { i, color ->
+                        Box(Modifier.size(44.dp).background(color, CircleShape).clickable { onChange(book.copy(cover = i)) },
+                            contentAlignment = Alignment.Center) {
+                            if (book.cover == i) Icon(Ic.check, "Saýlanan", tint = Color.White)
+                        }
+                    }
                 }
+                HorizontalDivider()
+                Section("Surat")
+                OutlinedButton(onPhoto, Modifier.fillMaxWidth()) { Text("Daşlyga surat goý") }
+                if (book.coverImage.isNotEmpty()) {
+                    TextButton({ onChange(book.copy(coverImage = "")) }) { Text("Daşlyk suratyny aýyr") }
+                }
+                HorizontalDivider()
+                OutlinedButton(onCover, Modifier.fillMaxWidth()) { Text("Daşlyk PDF çykar") }
+            } else {
+                Section("Ölçeg")
+                val d = book.design
+                var w by remember { mutableStateOf(if (d.width == 0) "" else d.width.toString()) }
+                var h by remember { mutableStateOf(if (d.height == 0) "" else d.height.toString()) }
+                val custom = d.width > 0 && d.height > 0
+                val partial = (d.width > 0) != (d.height > 0)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    PageSizes.forEachIndexed { i, size ->
+                        FilterChip(!custom && book.size == i, {
+                            w = ""; h = ""
+                            onChange(book.copy(size = i, design = d.copy(width = 0, height = 0)))
+                        }, { Text(size.name) })
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    val number = KeyboardOptions(keyboardType = KeyboardType.Number)
+                    OutlinedTextField(w, {
+                        w = it.filter(Char::isDigit).take(3)
+                        onChange(book.copy(design = d.copy(width = w.toIntOrNull() ?: 0)))
+                    }, Modifier.weight(1f), label = { Text("Öz ini, mm") }, isError = partial && d.width == 0,
+                        singleLine = true, keyboardOptions = number)
+                    OutlinedTextField(h, {
+                        h = it.filter(Char::isDigit).take(3)
+                        onChange(book.copy(design = d.copy(height = h.toIntOrNull() ?: 0)))
+                    }, Modifier.weight(1f), label = { Text("Beýikligi, mm") }, isError = partial && d.height == 0,
+                        singleLine = true, keyboardOptions = number)
+                }
+                if (partial) Text("Öz ölçegi üçin ini hem, beýikligi hem ýazyň.", color = MaterialTheme.colorScheme.error)
+                else if (custom) {
+                    val wrong = d.width !in 70..420 || d.height !in 100..600
+                    Text((if (wrong) "Çäk: ini 70–420, beýikligi 100–600. " else "") +
+                        "Ulanylýan ölçeg: ${d.width.coerceIn(70, 420)}×${d.height.coerceIn(100, 600)} mm",
+                        color = if (wrong) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
+                }
+                HorizontalDivider()
+                Section("Stil")
+                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Styles.forEachIndexed { i, style -> FilterChip(book.style == i, { onChange(book.copy(style = i)) }, { Text(style.name) }) }
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Sahypa başynda kitabyň ady", Modifier.weight(1f))
+                    Switch(book.header, { onChange(book.copy(header = it)) })
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Mazmun sahypasy", Modifier.weight(1f))
+                    Switch(book.toc, { onChange(book.copy(toc = it)) })
+                }
+                // Margins may take at most a quarter of the page side.
+                val (pw, ph) = PdfExporter.pageSize(book)
+                DesignSettings(book.design, (pw * 0.25f * 25.4f / 72f).toInt(), (ph * 0.25f * 25.4f / 72f).toInt()) { onChange(book.copy(design = it)) }
             }
-            OutlinedButton({ cover = true; onPhoto() }, Modifier.fillMaxWidth()) { Text("Daşlyga surat goý") }
-            if (book.coverImage.isNotEmpty()) {
-                TextButton({ onChange(book.copy(coverImage = "")) }) { Text("Daşlyk suratyny aýyr") }
-            }
-            OutlinedButton(onCover, Modifier.fillMaxWidth()) { Text("Daşlyk PDF çykar") }
-            DesignSettings(book.design) { cover = false; onChange(book.copy(design = it)) }
         }
     }
 }
+
+@Composable
+private fun Section(name: String) = Text(name, style = MaterialTheme.typography.titleMedium)
