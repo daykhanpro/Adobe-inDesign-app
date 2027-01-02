@@ -230,7 +230,9 @@ fun FrameScreen(book: Book, onChange: (Book) -> Unit, onBack: () -> Unit) {
                 AssistChip({ add("line") }, { Text("Çyzyk") }, leadingIcon = { Icon(Ic.line, null) })
             }
             val f = frames.getOrNull(selected)?.takeIf { it.on(index) }
-            if (f == null) Text("Obýekt goşuň ýa-da üstüne basyp saýlaň. Süýşürip ýerini, gök tegelek bilen ölçegini üýtgediň.")
+            if (f == null) Text("Bu ýerde sahypanyň islendik ýerine tekst, surat ýa-da şekil goýup bilersiňiz. " +
+                "Kitabyň esasy teksti baplarda ýazylýar, şrifti we gyralary “Bezeg”de sazlanýar.\n\n" +
+                "Obýekt goşuň ýa-da üstüne basyp saýlaň. Süýşürip ýerini, gök tegelek bilen ölçegini üýtgediň.")
             else {
                 if (f.type == "text") {
                     var text by remember(selected, index) { mutableStateOf(f.text) }
