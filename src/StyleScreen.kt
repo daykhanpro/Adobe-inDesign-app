@@ -1,5 +1,6 @@
 package com.partsez.kitapchy.ui.yazmak
 
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.ui.text.input.KeyboardType
@@ -31,7 +32,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 
 @Composable
-fun StyleScreen(book: Book, onChange: (Book) -> Unit, onCover: () -> Unit, onPhoto: () -> Unit, onBack: () -> Unit) {
+fun StyleScreen(book: Book, onChange: (Book) -> Unit, onPhoto: () -> Unit, onObjects: () -> Unit, onBack: () -> Unit) {
     BackHandler(onBack = onBack)
     val cache = LocalContext.current.cacheDir
     var cover by remember { mutableStateOf(false) }
@@ -93,10 +94,18 @@ fun StyleScreen(book: Book, onChange: (Book) -> Unit, onCover: () -> Unit, onPho
                 if (book.coverImage.isNotEmpty()) {
                     TextButton({ onChange(book.copy(coverImage = "")) }) { Text("Daşlyk suratyny aýyr") }
                 }
-                HorizontalDivider()
-                OutlinedButton(onCover, Modifier.fillMaxWidth()) { Text("Daşlyk PDF çykar") }
             } else {
-                Section("Ölçeg")
+                OutlinedButton(onObjects, Modifier.fillMaxWidth()) {
+                    Icon(Ic.shapes, null); Spacer(Modifier.width(8.dp)); Text("Obýektler: tekst, surat, şekil")
+                }
+                Group("Harp") {
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Styles.forEachIndexed { i, style -> FilterChip(book.style == i, { onChange(book.copy(style = i)) }, { Text(style.name) }) }
+                    }
+                    FontSettings(book) { onChange(book.copy(design = it)) }
+                }
+                Group("Ölçeg") {
+                fun mm(points: Int) = (points * 25.4f / 72f + 0.5f).toInt()
                 val d = book.design
                 var w by remember { mutableStateOf(if (d.width == 0) "" else d.width.toString()) }
                 var h by remember { mutableStateOf(if (d.height == 0) "" else d.height.toString()) }
@@ -115,12 +124,14 @@ fun StyleScreen(book: Book, onChange: (Book) -> Unit, onCover: () -> Unit, onPho
                     OutlinedTextField(w, {
                         w = it.filter(Char::isDigit).take(3)
                         onChange(book.copy(design = d.copy(width = w.toIntOrNull() ?: 0)))
-                    }, Modifier.weight(1f), label = { Text("Öz ini, mm") }, isError = partial && d.width == 0,
+                    }, Modifier.weight(1f), label = { Text("Öz ini, mm") },
+                        supportingText = { Text("Adaty: ${mm(PageSizes[book.size.coerceIn(PageSizes.indices)].w)}") }, isError = partial && d.width == 0,
                         singleLine = true, keyboardOptions = number)
                     OutlinedTextField(h, {
                         h = it.filter(Char::isDigit).take(3)
                         onChange(book.copy(design = d.copy(height = h.toIntOrNull() ?: 0)))
-                    }, Modifier.weight(1f), label = { Text("Beýikligi, mm") }, isError = partial && d.height == 0,
+                    }, Modifier.weight(1f), label = { Text("Beýikligi, mm") },
+                        supportingText = { Text("Adaty: ${mm(PageSizes[book.size.coerceIn(PageSizes.indices)].h)}") }, isError = partial && d.height == 0,
                         singleLine = true, keyboardOptions = number)
                 }
                 if (partial) Text("Öz ölçegi üçin ini hem, beýikligi hem ýazyň.", color = MaterialTheme.colorScheme.error)
@@ -130,25 +141,35 @@ fun StyleScreen(book: Book, onChange: (Book) -> Unit, onCover: () -> Unit, onPho
                         "Ulanylýan ölçeg: ${d.width.coerceIn(70, 420)}×${d.height.coerceIn(100, 600)} mm",
                         color = if (wrong) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface)
                 }
-                HorizontalDivider()
-                Section("Stil")
-                Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Styles.forEachIndexed { i, style -> FilterChip(book.style == i, { onChange(book.copy(style = i)) }, { Text(style.name) }) }
                 }
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("Sahypa başynda kitabyň ady", Modifier.weight(1f))
-                    Switch(book.header, { onChange(book.copy(header = it)) })
+                Group("Gyralar") { MarginSettings(book) { onChange(book.copy(design = it)) } }
+                Group("Kolontitul") {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text("Sahypa başynda ýazgy", Modifier.weight(1f))
+                        Switch(book.header, { onChange(book.copy(header = it)) })
+                    }
+                    HeadSettings(book.design) { onChange(book.copy(design = it)) }
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Mazmun sahypasy", Modifier.weight(1f))
                     Switch(book.toc, { onChange(book.copy(toc = it)) })
                 }
-                // Margins may take at most a quarter of the page side.
-                val (pw, ph) = PdfExporter.pageSize(book)
-                DesignSettings(book.design, (pw * 0.25f * 25.4f / 72f).toInt(), (ph * 0.25f * 25.4f / 72f).toInt()) { onChange(book.copy(design = it)) }
             }
         }
     }
+}
+
+/** A titled part that opens and closes. */
+@Composable
+private fun Group(name: String, content: @Composable ColumnScope.() -> Unit) {
+    var open by rememberSaveable(name) { mutableStateOf(false) }
+    Row(Modifier.fillMaxWidth().clickable { open = !open }.padding(vertical = 12.dp),
+        verticalAlignment = Alignment.CenterVertically) {
+        Text(name, Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+        Icon(if (open) Ic.up else Ic.down, if (open) "Ýap" else "Aç")
+    }
+    if (open) Column(verticalArrangement = Arrangement.spacedBy(8.dp), content = content)
+    HorizontalDivider()
 }
 
 @Composable
