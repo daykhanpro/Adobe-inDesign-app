@@ -532,7 +532,7 @@ object PdfExporter {
 
     /** Pages of the finished book, including pages that only hold frames. */
     private fun total(book: Book, sheets: Int) =
-        rounded(maxOf(sheets, (book.frames.maxOfOrNull { it.page } ?: -1) + 1))
+        rounded(maxOf(sheets, (book.frames.filter { !it.all }.maxOfOrNull { it.page } ?: -1) + 1))
 
     /** Booklet printing needs a multiple of 4. */
     private fun rounded(pages: Int) = (pages + 3) / 4 * 4
@@ -542,13 +542,17 @@ object PdfExporter {
         val sheets = plan(book)
         val number = paint(9f, family = style(book).family)
         val doc = PdfDocument()
+        // One Bitmap object for every page, so a repeated ornament is not stored again and again.
+        val loaded = mutableMapOf<String, Bitmap?>()
+        val picture = { n: String ->
+            loaded.getOrPut(n) { Images.file(n)?.let { BitmapFactory.decodeFile(it.path) } }
+        }
         try {
             for (i in 0 until total(book, sheets.size)) {
                 val p = doc.startPage(PdfDocument.PageInfo.Builder(page.w, page.h, i + 1).create())
                 val x = if (i % 2 == 0) page.inner else page.outer
                 val sheet = sheets.getOrNull(i)
-                val frames = book.frames.filter { it.page == i }
-                val picture = { n: String -> Images.file(n)?.let { BitmapFactory.decodeFile(it.path) } }
+                val frames = book.frames.filter { it.on(i) }
                 frames.filter { it.behind }.forEach { drawFrame(p.canvas, book, it, picture) }
                 sheet?.ops?.forEach { op -> p.canvas.op(x) }
                 fun line(text: String, at: Float) {
