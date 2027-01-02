@@ -74,7 +74,7 @@ fun FrameScreen(book: Book, onChange: (Book) -> Unit, onBack: () -> Unit) {
             }.getOrNull()
         }
     }
-    val count = maxOf(content?.count ?: 1, (frames.maxOfOrNull { it.page } ?: 0) + 1, index + 1)
+    val count = maxOf(content?.count ?: 1, (frames.filter { !it.all }.maxOfOrNull { it.page } ?: 0) + 1, index + 1)
 
     fun snapshot() {
         undo.add(book.frames)
@@ -109,7 +109,7 @@ fun FrameScreen(book: Book, onChange: (Book) -> Unit, onBack: () -> Unit) {
     fun hit(x: Float, y: Float): Int {
         val here = frames.indices.filter { i ->
             val f = frames[i]
-            f.page == index && x >= f.x - 0.02f && x <= f.x + f.w + 0.02f && y >= f.y - 0.02f && y <= f.y + f.h + 0.02f
+            f.on(index) && x >= f.x - 0.02f && x <= f.x + f.w + 0.02f && y >= f.y - 0.02f && y <= f.y + f.h + 0.02f
         }
         return here.lastOrNull { !frames[it].behind } ?: here.lastOrNull() ?: -1
     }
@@ -152,7 +152,7 @@ fun FrameScreen(book: Book, onChange: (Book) -> Unit, onBack: () -> Unit) {
                         onDragStart = { at ->
                             val x = at.x / size.width
                             val y = at.y / size.height
-                            val current = frames.getOrNull(selected)?.takeIf { it.page == index }
+                            val current = frames.getOrNull(selected)?.takeIf { it.on(index) }
                             // The round handle at the lower right corner changes the size.
                             resize = current != null &&
                                 (Offset((current.x + current.w) * size.width, (current.y + current.h) * size.height) - at)
@@ -183,13 +183,13 @@ fun FrameScreen(book: Book, onChange: (Book) -> Unit, onBack: () -> Unit) {
                     val c = canvas.nativeCanvas
                     c.save()
                     c.scale(scale, scale)
-                    val own = frames.filter { it.page == index }
+                    val own = frames.filter { it.on(index) }
                     own.filter { it.behind }.forEach { PdfExporter.drawFrame(c, book, it, ::bitmap) }
                     content?.let { c.drawBitmap(it.bitmap, null, RectF(0f, 0f, pageW.toFloat(), pageH.toFloat()), null) }
                     own.filter { !it.behind }.forEach { PdfExporter.drawFrame(c, book, it, ::bitmap) }
                     c.restore()
                 }
-                frames.getOrNull(selected)?.takeIf { it.page == index }?.let { f ->
+                frames.getOrNull(selected)?.takeIf { it.on(index) }?.let { f ->
                     val corner = Offset(f.x * size.width, f.y * size.height)
                     val area = Size(f.w * size.width, f.h * size.height)
                     drawRect(Color(0xFF2979FF), corner, area, style = Stroke(2.dp.toPx()))
@@ -206,7 +206,7 @@ fun FrameScreen(book: Book, onChange: (Book) -> Unit, onBack: () -> Unit) {
                 AssistChip({ add("oval") }, { Text("+ Tegelek") })
                 AssistChip({ add("line") }, { Text("+ Çyzyk") })
             }
-            val f = frames.getOrNull(selected)?.takeIf { it.page == index }
+            val f = frames.getOrNull(selected)?.takeIf { it.on(index) }
             if (f == null) Text("Obýekt goşuň ýa-da üstüne basyp saýlaň. Süýşürip ýerini, gök tegelek bilen ölçegini üýtgediň.")
             else {
                 if (f.type == "text") {
@@ -230,6 +230,10 @@ fun FrameScreen(book: Book, onChange: (Book) -> Unit, onBack: () -> Unit) {
                 if (f.type == "rect" || f.type == "oval") Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Içi reňkli", Modifier.weight(1f))
                     Switch(f.filled, { on -> edit { it.copy(filled = on) } })
+                }
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text("Ähli sahypalarda", Modifier.weight(1f))
+                    Switch(f.all, { on -> edit { it.copy(all = on, page = index) } })
                 }
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Esasy tekstiň aşagynda", Modifier.weight(1f))
