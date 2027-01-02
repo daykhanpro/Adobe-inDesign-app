@@ -18,12 +18,14 @@ import com.partsez.kitapchy.ui.theme.BusyDialog
 import com.partsez.kitapchy.ui.theme.rememberBusy
 
 @Composable
-private fun NumberField(label: String, value: Int, modifier: Modifier, onChange: (Int) -> Unit) {
+private fun NumberField(label: String, value: Int, modifier: Modifier, range: IntRange, onChange: (Int) -> Unit) {
     var text by remember { mutableStateOf(if (value == 0) "" else value.toString()) }
+    val wrong = text.isNotEmpty() && value != 0 && value !in range
     OutlinedTextField(text, { new ->
         text = new.filter { it.isDigit() }.take(3)
         onChange(text.toIntOrNull() ?: 0)
-    }, modifier, label = { Text(label) }, singleLine = true,
+    }, modifier, label = { Text(label) }, singleLine = true, isError = wrong,
+        supportingText = if (wrong) ({ Text("${range.first}–${range.last} aralygy; ${value.coerceIn(range)} ulanylýar") }) else null,
         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
 }
 
@@ -36,7 +38,7 @@ private fun Pair2(a: @Composable (Modifier) -> Unit, b: @Composable (Modifier) -
 
 /** Font, paragraph, page, column and running head settings. Empty fields mean "as usual". */
 @Composable
-fun DesignSettings(d: Design, onChange: (Design) -> Unit) {
+fun DesignSettings(d: Design, maxSide: Int, maxEnd: Int, onChange: (Design) -> Unit) {
     val context = LocalContext.current.applicationContext
     val busy = rememberBusy()
     val current by rememberUpdatedState(d)
@@ -54,10 +56,10 @@ fun DesignSettings(d: Design, onChange: (Design) -> Unit) {
         Text(if (d.font.isEmpty()) "Öz şriftiňi goş (TTF / OTF)" else "Başga şrift saýla")
     }
     if (d.font.isNotEmpty()) TextButton({ onChange(d.copy(font = "")) }) { Text("Adaty şrifte dolan") }
-    Pair2({ m -> NumberField("Harp ölçegi", d.fontSize, m) { onChange(current.copy(fontSize = it)) } },
-        { m -> NumberField("Sözbaşy ölçegi", d.headingSize, m) { onChange(current.copy(headingSize = if (it == 0) 18 else it)) } })
-    Pair2({ m -> NumberField("Setir arasy", d.spacing, m) { onChange(current.copy(spacing = it)) } },
-        { m -> NumberField("Abzas boşlugy, mm", d.indent, m) { onChange(current.copy(indent = it)) } })
+    Pair2({ m -> NumberField("Harp ölçegi", d.fontSize, m, 6..32) { onChange(current.copy(fontSize = it)) } },
+        { m -> NumberField("Sözbaşy ölçegi", d.headingSize, m, 10..40) { onChange(current.copy(headingSize = if (it == 0) 18 else it)) } })
+    Pair2({ m -> NumberField("Setir arasy", d.spacing, m, 1..24) { onChange(current.copy(spacing = it)) } },
+        { m -> NumberField("Abzas boşlugy, mm", d.indent, m, 0..20) { onChange(current.copy(indent = it)) } })
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf("Stil boýunça", "Çepe", "Iki gyra").forEachIndexed { i, name ->
             FilterChip(d.align == i, { onChange(d.copy(align = i)) }, { Text(name) })
@@ -73,13 +75,11 @@ fun DesignSettings(d: Design, onChange: (Design) -> Unit) {
     }
 
     HorizontalDivider()
-    Text("Sahypa (mm)", style = MaterialTheme.typography.titleMedium)
-    Pair2({ m -> NumberField("Öz ini", d.width, m) { onChange(current.copy(width = it)) } },
-        { m -> NumberField("Öz beýikligi", d.height, m) { onChange(current.copy(height = it)) } })
-    Pair2({ m -> NumberField("Içki gyra", d.inner, m) { onChange(current.copy(inner = it)) } },
-        { m -> NumberField("Daşky gyra", d.outer, m) { onChange(current.copy(outer = it)) } })
-    Pair2({ m -> NumberField("Ýokarky gyra", d.top, m) { onChange(current.copy(top = it)) } },
-        { m -> NumberField("Aşaky gyra", d.bottom, m) { onChange(current.copy(bottom = it)) } })
+    Text("Gyralar we sütünler (mm)", style = MaterialTheme.typography.titleMedium)
+    Pair2({ m -> NumberField("Içki gyra", d.inner, m, 1..maxSide) { onChange(current.copy(inner = it)) } },
+        { m -> NumberField("Daşky gyra", d.outer, m, 1..maxSide) { onChange(current.copy(outer = it)) } })
+    Pair2({ m -> NumberField("Ýokarky gyra", d.top, m, 1..maxEnd) { onChange(current.copy(top = it)) } },
+        { m -> NumberField("Aşaky gyra", d.bottom, m, 1..maxEnd) { onChange(current.copy(bottom = it)) } })
     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
         listOf(1, 2).forEach { n -> FilterChip(d.columns == n, { onChange(d.copy(columns = n)) }, { Text("$n sütün") }) }
     }
